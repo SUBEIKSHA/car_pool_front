@@ -81,4 +81,25 @@ public class RideService {
 	                .map(this::toDTO)
 	                .collect(Collectors.toList());
 	    }
+	 
+	 public Ride updateRide(Long id, RideRequestDTO rideRequest) {
+		    Ride ride = rideRepository.findById(id)
+		            .orElseThrow(() -> new RuntimeException("Ride not found with id: " + id));
+
+		    // Update ride fields
+		    ride.setOrigin(rideRequest.getOrigin());
+		    ride.setDestination(rideRequest.getDestination());
+		    ride.setRideTime(rideRequest.getRideTime());
+		    ride.setAvailableSeats(rideRequest.getAvailableSeats());
+
+		    return rideRepository.save(ride);
+		}
+
+		public void deleteRide(Long id) {
+		    if (!rideRepository.existsById(id)) {
+		        throw new RuntimeException("Ride not found with id: " + id);
+		    }
+		    rideRepository.deleteById(id);
+		}
+
 }

@@ -1,5 +1,7 @@
 package com.project.Car_pool.service;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -65,4 +67,46 @@ public class BookingService {
 	 
 	        return resp;
 	    }
+	    
+	    public List<Booking> getAllBookings() {
+	        return bookingRepository.findAll();
+	    }
+
+	    public List<Booking> getBookingsByPassenger(Long passengerId) {
+	        return bookingRepository.findByPassengerId(passengerId);
+	    }
+
+	    @Transactional
+	    public Booking updateBookingSeats(Long bookingId, int newSeats) {
+	        Booking booking = bookingRepository.findById(bookingId)
+	                .orElseThrow(() -> new RuntimeException("Booking not found with ID: " + bookingId));
+
+	        Ride ride = booking.getRide();
+
+	        int seatsDifference = newSeats - booking.getSeatsBooked();
+	        if (seatsDifference > 0 && ride.getAvailableSeats() < seatsDifference) {
+	            throw new RuntimeException("Not enough seats available to increase booking. Available: " + ride.getAvailableSeats());
+	        }
+
+	        // Update available seats in ride
+	        ride.setAvailableSeats(ride.getAvailableSeats() - seatsDifference);
+	        rideRepository.save(ride);
+
+	        booking.setSeatsBooked(newSeats);
+	        return bookingRepository.save(booking);
+	    }
+
+	    @Transactional
+	    public void deleteBooking(Long bookingId) {
+	        Booking booking = bookingRepository.findById(bookingId)
+	                .orElseThrow(() -> new RuntimeException("Booking not found with ID: " + bookingId));
+
+	        // Return booked seats to ride
+	        Ride ride = booking.getRide();
+	        ride.setAvailableSeats(ride.getAvailableSeats() + booking.getSeatsBooked());
+	        rideRepository.save(ride);
+
+	        bookingRepository.deleteById(bookingId);
+	    }
+
 }
