@@ -27,6 +27,7 @@ import com.project.Car_pool.jwt.JwtUtil;
 import com.project.Car_pool.model.User;
 import com.project.Car_pool.service.UserService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -54,15 +55,29 @@ public class UserController{
 
 	    @PostMapping("/login")
 	    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
-	    	 Authentication auth = authenticationManager.authenticate(
-	    		        new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
-	    		    );
+	        // Authenticate user
+	        Authentication auth = authenticationManager.authenticate(
+	                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+	        );
 
-	    		    String token = jwtUtil.generateToken(auth.getName());
-	    		    return ResponseEntity.ok(Map.of("token", token));
+	        // Generate JWT
+	        String token = jwtUtil.generateToken(auth.getName());
 
+	        // Fetch user details
+	        User user = userService.findByEmail(request.getEmail())
+	                .orElseThrow(() -> new RuntimeException("User not found"));
 
+	        return ResponseEntity.ok(Map.of(
+	                "token", token,
+	                "user", user
+	        ));
 	    }
+
+	    @GetMapping("/me")
+	    public ResponseEntity<?> getCurrentUser(HttpServletRequest request) {
+	        return userService.getCurrentUser(request);
+	    }
+
 	    
 	    @PutMapping("{id}/change-password")
 	    public ResponseEntity<?> changePassword(

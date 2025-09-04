@@ -12,6 +12,7 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 @Component
 public class JwtUtil {
@@ -35,6 +36,11 @@ public class JwtUtil {
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
+    
+    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
+        final Claims claims = extractAllClaims(token);
+        return claimsResolver.apply(claims);
+    }
 
     // Extract claims
     public Claims extractAllClaims(String token) {
@@ -50,6 +56,11 @@ public class JwtUtil {
         return extractAllClaims(token).getSubject();
     }
 
+    public String extractUsername(String token) {
+        return extractClaim(token, Claims::getSubject);
+    }
+
+    
     // Validate token
     public boolean isTokenValid(String token, String email) {
         final String extractedEmail = extractEmail(token);

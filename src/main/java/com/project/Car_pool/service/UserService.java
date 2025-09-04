@@ -5,18 +5,24 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.project.Car_pool.dto.AuthRequest;
 import com.project.Car_pool.dto.UserDTO;
-import com.project.Car_pool.dto.loginDTO;
+import com.project.Car_pool.dto.UserResponseDTO;
 import com.project.Car_pool.jwt.JwtUtil;
 import com.project.Car_pool.model.Role;
 import com.project.Car_pool.model.User;
 import com.project.Car_pool.repository.UserRepository;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 
 @Service
@@ -31,8 +37,7 @@ public class UserService implements UserDetailsService{
 	 @Autowired
 	    private BCryptPasswordEncoder passwordEncoder;
 
-	 
-	
+
 	 @Override
 	    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
 	        return userRepository.findByEmail(email)
@@ -58,18 +63,36 @@ public class UserService implements UserDetailsService{
 		return userRepository.save(user);
 	}
 	
-	public ResponseEntity<?> login(loginDTO dto) {
-	    Optional<User> userlist = userRepository.findByEmail(dto.getEmail());
-	    if (userlist.isEmpty()) {
+	public Optional<User> findByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+
+
+    public ResponseEntity<?> getCurrentUser(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(401).body("Missing or invalid token");
+        }
+
+        String token = authHeader.substring(7);
+        String email = jwtUtil.extractUsername(token);
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+
+	    if (userOpt.isPresent()) {
+	        User user = userOpt.get();
+	        UserResponseDTO dto = new UserResponseDTO(
+	        		user.getId(),
+	                user.getName(),
+	                user.getEmail(),
+	                user.getRole().name(),
+	                user.getPhoneNumber()
+	        );
+	        return ResponseEntity.ok(dto);
+	    } else {
 	        return ResponseEntity.status(404).body("User not found");
 	    }
-	    User user = userlist.get();
-	    if (!user.getPassword().equals(dto.getPassword())) {
-	        return ResponseEntity.status(401).body("Invalid credentials");
-	    }
-	    String token = jwtUtil.generateToken(user.getEmail());
-	    return ResponseEntity.ok(Map.of("token", token, "user", user.getRole()));
-	}
+    }
 
 	public ResponseEntity<?> changePassword(Long id, String oldPassword, String newPassword) {
 	    User user = userRepository.findById(id)
@@ -116,4 +139,6 @@ public class UserService implements UserDetailsService{
 	    userRepository.save(user);
 	    return ResponseEntity.ok("Role updated successfully");
 	}
+	
+	
 }
